@@ -2,8 +2,8 @@
 
 uv run test/live.py dist --url http://localhost:8000 --email EMAIL --password PASSWORD
 
-It loads each library, audits SOC 2, maps the audit to ISO 27001, then updates the SOC 2 library and
-checks that the answers are still there.
+It loads each library and gives it to the checks of the library builder, audits SOC 2, maps the
+audit to ISO 27001, then updates the SOC 2 library and checks that the answers are still there.
 """
 
 import argparse
@@ -19,6 +19,7 @@ from urllib.parse import urlencode
 import yaml
 
 SOC2, ISO = "comply-wiki-soc-2.yaml", "comply-wiki-iso-27001.yaml"
+CROSSWALK = "comply-wiki-crosswalk.yaml"
 ANSWERS = {
     "sso-mfa": {"result": "compliant", "status": "done", "observation": "SSO for all apps."},
     "risk-assessment": {"result": "partially_compliant", "status": "in_progress"},
@@ -59,7 +60,8 @@ class Api:
 
     def one(self, path: str, **query: str) -> Any:  # noqa: ANN401 - JSON
         results = self.get(path, **query)["results"]
-        check(len(results) == 1, f"one result in {path} for {query}")
+        if len(results) != 1:
+            sys.exit(f"FAILED: {len(results)} results in {path} for {query}")
         return results[0]
 
     def _send(
@@ -87,11 +89,43 @@ def check(ok: bool, what: str) -> None:
     print(f"ok: {what}")
 
 
-def items(library: dict[str, Any], group: str | None = None) -> list[dict[str, Any]]:
+def dump(library: dict[str, Any]) -> str:
+    return yaml.safe_dump(library, allow_unicode=True, sort_keys=False)
+
+
+def urns(libraries: dict[str, dict[str, Any]]) -> list[str]:
+    return [library["urn"] for library in libraries.values()]
+
+
+def loaded(api: Api, library: dict[str, Any]) -> Any:  # noqa: ANN401 - JSON
+    return api.one("loaded-libraries/", urn=library["urn"])
+
+
+def load(api: Api, text: str) -> None:
+    library = yaml.safe_load(text)
+    api.upload(f"{library['ref_id']}.yaml", text)
+    version = loaded(api, library)["version"]
+    check(version == library["version"], f"{library['ref_id']} is loaded")
+
+
+def update(api: Api, library: dict[str, Any]) -> None:
+    api.upload(f"{library['ref_id']}.yaml", dump(library))
+    old = loaded(api, library)
+    check(old["version"] < library["version"], f"{library['ref_id']}: the upload waits")
+    api.get(f"loaded-libraries/{old['id']}/update/")
+    version = loaded(api, library)["version"]
+    check(version == library["version"], f"{library['ref_id']}: the update is applied")
+
+
+def validate(api: Api, name: str, library: dict[str, Any]) -> None:
+    draft = api.draft(name, dump(library))
+    errors = api.get(f"library-drafts/{draft}/validate/")["errors"]
+    check(not errors, f"the library builder finds no error in {name} {errors[:3] or ''}")
+
+
+def items(library: dict[str, Any]) -> list[dict[str, Any]]:
     return [
-        node
-        for node in library["objects"]["framework"]["requirement_nodes"]
-        if node["assessable"] and (group is None or group in node["implementation_groups"])
+        node for node in library["objects"]["framework"]["requirement_nodes"] if node["assessable"]
     ]
 
 
@@ -118,16 +152,17 @@ def main() -> None:
     libraries = {name: yaml.safe_load(text) for name, text in texts.items()}
     api = Api(options.url, options.email, options.password)
 
-    # The crosswalk first: a user may upload the files in any order.
-    for name in sorted(texts, key=lambda name: "crosswalk" not in name):
-        api.upload(name, texts[name])
-        loaded = api.one("loaded-libraries/", urn=libraries[name]["urn"])
-        check(loaded["version"] == libraries[name]["version"], f"{name} is loaded")
+    # The crosswalk first, and its update without any checklist: a user has some of them only.
+    crosswalk = libraries.pop(CROSSWALK)
+    load(api, texts[CROSSWALK])
+    update(api, crosswalk | {"version": crosswalk["version"] + 1})
 
-    for name, text in texts.items():
-        draft = api.draft(name, text)
-        errors = api.get(f"library-drafts/{draft}/validate/")["errors"]
-        check(not errors, f"the library builder finds no error in {name} {errors[:3] or ''}")
+    for name in libraries:
+        load(api, texts[name])
+    for name, library in libraries.items():
+        validate(api, name, library)
+    # The builder wants dependencies. The file has none, because an update would then need them all.
+    validate(api, CROSSWALK, crosswalk | {"dependencies": urns(libraries)})
 
     folder = api.post("folders/", {"name": "comply.wiki test"})["id"]
     perimeter = api.post("perimeters/", {"name": "SaaS", "folder": folder})["id"]
@@ -165,10 +200,7 @@ def main() -> None:
     position = nodes.index(changed)
     base = newer["objects"]["framework"]["urn"].replace(":framework:", ":req_node:")
     nodes.insert(position, changed | {"urn": f"{base}:new-item", "ref_id": "new-item"})
-    api.upload(SOC2, yaml.safe_dump(newer, allow_unicode=True, sort_keys=False))
-    loaded = api.one("loaded-libraries/", urn=newer["urn"])
-    check(loaded["version"] == newer["version"] - 1, "the upload waits for the update")
-    api.get(f"loaded-libraries/{loaded['id']}/update/")
+    update(api, newer)
 
     after = answers(api, soc2)
     check(after.keys() == before.keys() | {"new-item"}, "the audit has the new item")
