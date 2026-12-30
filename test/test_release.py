@@ -34,9 +34,10 @@ def test_the_same_text_keeps_the_same_files(libraries: dict[str, Library]) -> No
 def test_only_a_changed_library_gets_a_higher_version(libraries: dict[str, Library]) -> None:
     files, _ = next_release(libraries, {}, FIRST)
     newer = deepcopy(libraries)
-    items = newer[ALPHA]["objects"]["framework"]["requirement_nodes"]
-    items[1]["description"] = "Required state: Enforced for all"
-    items[2] |= {"urn": "urn:comply-wiki:risk:req_node:alpha:people", "ref_id": "people"}
+    nodes = newer[ALPHA]["objects"]["framework"]["requirement_nodes"]
+    items = {node["ref_id"]: node for node in nodes if "ref_id" in node}
+    items["mfa"]["description"] = "Required state: Enforced for all"
+    items["access"] |= {"urn": "urn:comply-wiki:risk:req_node:alpha:people", "ref_id": "people"}
 
     after, changes = next_release(newer, files, LATER)
 

@@ -4,7 +4,7 @@ from collections import defaultdict
 from itertools import permutations
 from typing import Any
 
-from .site import Framework, Item, Section, Site
+from .site import Framework, Item, Note, Section, Site
 
 type Library = dict[str, Any]
 
@@ -75,24 +75,16 @@ def _library(name: str, title: str, description: str, objects: dict[str, Any]) -
 def _checklist(framework: Framework) -> Library:
     title = f"{framework.designation} checklist for SaaS"
     description = f"When you need it: {framework.condition}\n\n{framework.url}\n\n{NOTICE}"
-    nodes = [
-        node
-        for section in framework.sections
-        if not section.incident
-        for node in _section(framework.slug, section, depth=1)
-    ]
+    nodes: list[dict[str, Any]] = []
+    if framework.scope:
+        nodes.append(_branch(framework.slug, "scope", "Scope", STANDING_WORK))
+        nodes[0]["description"] = _paragraphs(*map(_note, framework.scope))
+    for section in framework.sections:
+        if not section.incident:
+            nodes += _section(framework.slug, section, depth=1)
     if incidents := [section for section in framework.sections if section.incident]:
-        # The dot keeps a section apart from the items, whose ids have none.
-        branch = item_urn(framework.slug, "section.when-something-goes-wrong")
-        nodes.append(
-            {
-                "urn": branch,
-                "assessable": False,
-                "depth": 1,
-                "name": "When something goes wrong",
-                "implementation_groups": [INCIDENTS],
-            }
-        )
+        nodes.append(_branch(framework.slug, "incident", "When something goes wrong", INCIDENTS))
+        branch = nodes[-1]["urn"]
         for section in incidents:
             nodes += _section(framework.slug, section, depth=2, parent=branch)
     return _library(
@@ -112,6 +104,17 @@ def _checklist(framework: Framework) -> Library:
     )
 
 
+def _branch(slug: str, name: str, title: str, group: str) -> dict[str, Any]:
+    """A node that the site does not have. Its prefix keeps it apart from sections and items."""
+    return {
+        "urn": item_urn(slug, f"branch.{name}"),
+        "assessable": False,
+        "depth": 1,
+        "name": title,
+        "implementation_groups": [group],
+    }
+
+
 def _section(
     slug: str, section: Section, depth: int, parent: str | None = None
 ) -> list[dict[str, Any]]:
@@ -121,8 +124,8 @@ def _section(
     if parent:
         head["parent_urn"] = parent
     head["name"] = section.title
-    if section.intro:
-        head["description"] = section.intro
+    if description := _paragraphs(section.intro, *map(_note, section.notes)):
+        head["description"] = description
     head["implementation_groups"] = group
     return [
         head,
@@ -144,17 +147,24 @@ def _section(
 
 
 def _description(item: Item) -> str:
-    state = f"Required state: {item.state}"
-    return f"{state}\n\n{item.detail}" if item.detail else state
+    return _paragraphs(f"Required state: {item.state}", item.detail)
 
 
 def _annotation(item: Item) -> str:
-    lines = [
+    return _paragraphs(
         f"Clause: {item.cite}" if item.cite else None,
         SEVERITY.get(item.severity) if item.severity else None,
         f"[{item.name} on comply.wiki]({item.url})",
-    ]
-    return "\n\n".join(line for line in lines if line)
+    )
+
+
+def _note(note: Note) -> str:
+    title = f"{note.title}. " if note.title else ""
+    return f"{note.kind.capitalize()}: {title}{note.body}"
+
+
+def _paragraphs(*texts: str | None) -> str:
+    return "\n\n".join(text for text in texts if text)
 
 
 def _crosswalk(site: Site) -> Library:

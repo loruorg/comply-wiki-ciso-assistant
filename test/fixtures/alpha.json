@@ -26,6 +26,12 @@
           "response": "Kept",
           "url": "https://comply.wiki/alpha#alpha--access"
         }
+      ],
+      "notes": [
+        {
+          "kind": "note",
+          "body": "Skip this for test accounts."
+        }
       ]
     },
     {
@@ -40,7 +46,15 @@
           "severity": "caution",
           "url": "https://comply.wiki/alpha#alpha--tell-buyers"
         }
-      ]
+      ],
+      "notes": []
+    }
+  ],
+  "scopeNotes": [
+    {
+      "kind": "warning",
+      "title": "Resellers count too",
+      "body": "Alpha 1 binds them."
     }
   ]
 }

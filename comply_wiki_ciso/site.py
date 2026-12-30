@@ -34,10 +34,20 @@ class Item:
 
 
 @dataclass(frozen=True)
+class Note:
+    """A remark that changes how items apply."""
+
+    kind: str
+    title: str | None
+    body: str
+
+
+@dataclass(frozen=True)
 class Section:
     id: str
     title: str
     intro: str | None
+    notes: tuple[Note, ...]
     incident: bool
     items: tuple[Item, ...]
 
@@ -48,6 +58,7 @@ class Framework:
     designation: str
     condition: str
     url: str
+    scope: tuple[Note, ...]
     sections: tuple[Section, ...]
 
     @property
@@ -106,6 +117,7 @@ def _framework(data: dict[str, Any]) -> Framework:
         designation=data["designation"],
         condition=data["condition"],
         url=data["url"],
+        scope=_notes(data["scopeNotes"]),
         sections=tuple(_section(procedure) for procedure in data["procedures"]),
     )
     ids = Counter(item.id for section in framework.sections for item in section.items)
@@ -125,6 +137,7 @@ def _section(data: dict[str, Any]) -> Section:
         id=_id(data["id"]),
         title=data["title"],
         intro=data.get("intro"),
+        notes=_notes(data["notes"]),
         incident=data["kind"] == "incident",
         items=tuple(
             Item(
@@ -139,6 +152,10 @@ def _section(data: dict[str, Any]) -> Section:
             for item in data["items"]
         ),
     )
+
+
+def _notes(data: list[dict[str, Any]]) -> tuple[Note, ...]:
+    return tuple(Note(note["kind"], note.get("title"), note["body"]) for note in data)
 
 
 def _control(data: dict[str, Any]) -> Control:

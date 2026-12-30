@@ -36,8 +36,9 @@ Create an audit with the framework "SOC 2 checklist for SaaS". It starts with th
 incident, edit the audit and add the implementation group "When something goes wrong".
 
 With the shared controls file, one audit gives the next one a start. Open the SOC 2 audit, choose Apply mapping, then Map
-to a framework. Choose the ISO 27001 checklist and your domain, and save. An item that shares a control gets your
-observation and at most the result "Partially compliant", because a shared control does not cover the whole item.
+to a framework. Choose the ISO 27001 checklist and your domain, and save. An item that shares a control gets the applied
+controls and evidence of your SOC 2 item, and at most the result "Partially compliant", because a shared control does
+not cover the whole item. Your observations stay in the SOC 2 audit.
 
 ## Update
 

@@ -22,7 +22,11 @@ SOC2, ISO = "comply-wiki-soc-2.yaml", "comply-wiki-iso-27001.yaml"
 CROSSWALK = "comply-wiki-crosswalk.yaml"
 ANSWERS = {
     "sso-mfa": {"result": "compliant", "status": "done", "observation": "SSO for all apps."},
-    "risk-assessment": {"result": "partially_compliant", "status": "in_progress"},
+    "risk-assessment": {
+        "result": "compliant",
+        "status": "done",
+        "observation": "Reviewed with the owners.",
+    },
     "access-reviews": {"result": "non_compliant", "status": "to_do"},
 }
 
@@ -167,7 +171,7 @@ def main() -> None:
     folder = api.post("folders/", {"name": "comply.wiki test"})["id"]
     perimeter = api.post("perimeters/", {"name": "SaaS", "folder": folder})["id"]
 
-    def audit(name: str) -> str:
+    def audit(name: str, **more: str) -> str:
         ref_id = libraries[name]["objects"]["framework"]["ref_id"]
         frameworks = api.get("frameworks/", limit="500")["results"]
         created = api.post(
@@ -178,19 +182,26 @@ def main() -> None:
                 "perimeter": perimeter,
                 "framework": next(entry["id"] for entry in frameworks if entry["ref_id"] == ref_id),
                 "selected_implementation_groups": ["checklist"],
+                **more,
             },
         )
         return str(created["id"])
 
-    soc2, iso = audit(SOC2), audit(ISO)
+    soc2 = audit(SOC2)
     before = answers(api, soc2)
     check(len(before) == len(items(libraries[SOC2])), "the SOC 2 audit has every item")
     for item, answer in ANSWERS.items():
         api.patch(f"requirement-assessments/{before[item]['id']}/", answer)
 
-    api.post(f"compliance-assessments/{iso}/map_from/", {"source_audit_id": soc2})
-    mapped = answers(api, iso)["risk-results"]
-    check(mapped["result"] == "partially_compliant", "the risk item came over to ISO 27001")
+    control = api.post("applied-controls/", {"name": "Risk register", "folder": folder})["id"]
+    risk = f"requirement-assessments/{before['risk-assessment']['id']}/"
+    api.patch(risk, {"applied_controls": [control]})
+
+    mapped = answers(api, audit(ISO, baseline=soc2))["risk-results"]
+    check(mapped["result"] == "partially_compliant", "a shared control gives a partial result")
+    controls = [entry["id"] for entry in mapped["applied_controls"]]
+    check(controls == [control], "the applied control came over to ISO 27001")
+    check(not mapped["observation"], "the observation stays in the SOC 2 audit")
 
     newer = yaml.safe_load(texts[SOC2])
     newer["version"] += 1

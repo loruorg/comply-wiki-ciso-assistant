@@ -56,13 +56,32 @@ def test_an_item_is_an_assessable_requirement(libraries: dict[str, Library]) -> 
 
 def test_incident_steps_have_their_own_branch_and_group(libraries: dict[str, Library]) -> None:
     alpha = nodes(libraries["comply-wiki-alpha.yaml"])
-    branch = alpha["alpha:section.when-something-goes-wrong"]
+    branch = alpha["alpha:branch.incident"]
     breach = alpha["alpha:section.breach"]
     step = alpha["alpha:tell-buyers"]
     assert [node["depth"] for node in (branch, breach, step)] == [1, 2, 3]
     assert (breach["parent_urn"], step["parent_urn"]) == (branch["urn"], breach["urn"])
     assert step["implementation_groups"] == ["incident"]
-    assert "beta:section.when-something-goes-wrong" not in nodes(libraries["comply-wiki-beta.yaml"])
+    assert "beta:branch.incident" not in nodes(libraries["comply-wiki-beta.yaml"])
+
+
+def test_notes_are_in_the_text_that_the_audit_tree_shows(libraries: dict[str, Library]) -> None:
+    library = libraries["comply-wiki-alpha.yaml"]
+    alpha = nodes(library)
+    assert alpha["alpha:section.access"]["description"] == (
+        "Do this first.\n\nNote: Skip this for test accounts."
+    )
+    scope = library["objects"]["framework"]["requirement_nodes"][0]
+    assert scope == {
+        "urn": "urn:comply-wiki:risk:req_node:alpha:branch.scope",
+        "assessable": False,
+        "depth": 1,
+        "name": "Scope",
+        "implementation_groups": ["checklist"],
+        "description": "Warning: Resellers count too. Alpha 1 binds them.",
+    }
+    assert "beta:branch.scope" not in nodes(libraries["comply-wiki-beta.yaml"])
+    assert "description" not in alpha["alpha:section.breach"]
 
 
 def test_a_section_and_an_item_with_one_id_stay_apart(libraries: dict[str, Library]) -> None:
