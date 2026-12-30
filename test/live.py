@@ -168,14 +168,15 @@ def main() -> None:
     perimeter = api.post("perimeters/", {"name": "SaaS", "folder": folder})["id"]
 
     def audit(name: str) -> str:
-        urn = libraries[name]["objects"]["framework"]["urn"]
+        ref_id = libraries[name]["objects"]["framework"]["ref_id"]
+        frameworks = api.get("frameworks/", limit="500")["results"]
         created = api.post(
             "compliance-assessments/",
             {
                 "name": libraries[name]["name"],
                 "folder": folder,
                 "perimeter": perimeter,
-                "framework": api.one("frameworks/", urn=urn)["id"],
+                "framework": next(entry["id"] for entry in frameworks if entry["ref_id"] == ref_id),
                 "selected_implementation_groups": ["checklist"],
             },
         )
