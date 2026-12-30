@@ -1,0 +1,166 @@
+"""Runs the built libraries through a CISO Assistant that you can throw away.
+
+uv run test/live.py dist --url http://localhost:8000 --email EMAIL --password PASSWORD
+
+It loads each library, audits SOC 2, maps the audit to ISO 27001, then updates the SOC 2 library and
+checks that the answers are still there.
+"""
+
+import argparse
+import json
+import sys
+import urllib.error
+import urllib.request
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlencode
+
+import yaml
+
+SOC2, ISO = "comply-wiki-soc-2.yaml", "comply-wiki-iso-27001.yaml"
+ANSWERS = {
+    "sso-mfa": {"result": "compliant", "status": "done", "observation": "SSO for all apps."},
+    "risk-assessment": {"result": "partially_compliant", "status": "in_progress"},
+    "access-reviews": {"result": "non_compliant", "status": "to_do"},
+}
+
+
+class Api:
+    def __init__(self, url: str, email: str, password: str) -> None:
+        self.url = f"{url.rstrip('/')}/api"
+        self.token = ""
+        self.token = self.post("iam/login/", {"username": email, "password": password})["token"]
+
+    def get(self, path: str, **query: str) -> Any:  # noqa: ANN401 - JSON
+        return self._send("GET", f"{path}?{urlencode(query)}" if query else path)
+
+    def post(self, path: str, body: dict[str, Any]) -> Any:  # noqa: ANN401 - JSON
+        return self._send("POST", path, json.dumps(body).encode())
+
+    def patch(self, path: str, body: dict[str, Any]) -> Any:  # noqa: ANN401 - JSON
+        return self._send("PATCH", path, json.dumps(body).encode())
+
+    def upload(self, name: str, text: str) -> Any:  # noqa: ANN401 - JSON
+        disposition = {"Content-Disposition": f"attachment; filename={name}"}
+        return self._send("POST", "stored-libraries/upload/", text.encode(), disposition)
+
+    def one(self, path: str, **query: str) -> Any:  # noqa: ANN401 - JSON
+        results = self.get(path, **query)["results"]
+        check(len(results) == 1, f"one result in {path} for {query}")
+        return results[0]
+
+    def _send(
+        self,
+        method: str,
+        path: str,
+        body: bytes | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> Any:  # noqa: ANN401 - JSON
+        request = urllib.request.Request(f"{self.url}/{path}", body, method=method)
+        for key, value in ({"Content-Type": "application/json"} | (headers or {})).items():
+            request.add_header(key, value)
+        if self.token:
+            request.add_header("Authorization", f"Token {self.token}")
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                return json.loads(response.read() or b"null")
+        except urllib.error.HTTPError as error:
+            sys.exit(f"{method} {path}: {error.code} {error.read().decode()[:500]}")
+
+
+def check(ok: bool, what: str) -> None:
+    if not ok:
+        sys.exit(f"FAILED: {what}")
+    print(f"ok: {what}")
+
+
+def items(library: dict[str, Any], group: str | None = None) -> list[dict[str, Any]]:
+    return [
+        node
+        for node in library["objects"]["framework"]["requirement_nodes"]
+        if node["assessable"] and (group is None or group in node["implementation_groups"])
+    ]
+
+
+def answers(api: Api, audit: str) -> dict[str, dict[str, Any]]:
+    """The assessments of the items in an audit, by the end of their URN."""
+    found = api.get("requirement-assessments/", compliance_assessment=audit, limit="500")["results"]
+    details = [api.get(f"requirement-assessments/{entry['id']}/") for entry in found]
+    return {
+        entry["requirement"]["urn"].rsplit(":", 1)[1]: entry
+        for entry in details
+        if entry["requirement"]["assessable"]
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dist", type=Path)
+    parser.add_argument("--url", required=True)
+    parser.add_argument("--email", required=True)
+    parser.add_argument("--password", required=True)
+    options = parser.parse_args()
+
+    texts = {path.name: path.read_text(encoding="utf-8") for path in options.dist.glob("*.yaml")}
+    libraries = {name: yaml.safe_load(text) for name, text in texts.items()}
+    api = Api(options.url, options.email, options.password)
+
+    # The crosswalk first: a user may upload the files in any order.
+    for name in sorted(texts, key=lambda name: "crosswalk" not in name):
+        api.upload(name, texts[name])
+        loaded = api.one("loaded-libraries/", urn=libraries[name]["urn"])
+        check(loaded["version"] == libraries[name]["version"], f"{name} is loaded")
+
+    folder = api.post("folders/", {"name": "comply.wiki test"})["id"]
+    perimeter = api.post("perimeters/", {"name": "SaaS", "folder": folder})["id"]
+
+    def audit(name: str) -> str:
+        urn = libraries[name]["objects"]["framework"]["urn"]
+        created = api.post(
+            "compliance-assessments/",
+            {
+                "name": libraries[name]["name"],
+                "folder": folder,
+                "perimeter": perimeter,
+                "framework": api.one("frameworks/", urn=urn)["id"],
+                "selected_implementation_groups": ["checklist"],
+            },
+        )
+        return str(created["id"])
+
+    soc2, iso = audit(SOC2), audit(ISO)
+    before = answers(api, soc2)
+    check(len(before) == len(items(libraries[SOC2])), "the SOC 2 audit has every item")
+    for item, answer in ANSWERS.items():
+        api.patch(f"requirement-assessments/{before[item]['id']}/", answer)
+
+    api.post(f"compliance-assessments/{iso}/map_from/", {"source_audit_id": soc2})
+    mapped = answers(api, iso)["risk-results"]
+    check(mapped["result"] == "partially_compliant", "the risk item came over to ISO 27001")
+
+    newer = yaml.safe_load(texts[SOC2])
+    newer["version"] += 1
+    newer["publication_date"] += timedelta(days=7)
+    nodes = newer["objects"]["framework"]["requirement_nodes"]
+    changed = next(node for node in nodes if node.get("ref_id") == "sso-mfa")
+    changed["description"] = "Required state: A newer text"
+    position = nodes.index(changed)
+    base = newer["objects"]["framework"]["urn"].replace(":framework:", ":req_node:")
+    nodes.insert(position, changed | {"urn": f"{base}:new-item", "ref_id": "new-item"})
+    api.upload(SOC2, yaml.safe_dump(newer, allow_unicode=True, sort_keys=False))
+    loaded = api.one("loaded-libraries/", urn=newer["urn"])
+    check(loaded["version"] == newer["version"] - 1, "the upload waits for the update")
+    api.get(f"loaded-libraries/{loaded['id']}/update/")
+
+    after = answers(api, soc2)
+    check(after.keys() == before.keys() | {"new-item"}, "the audit has the new item")
+    text = after["sso-mfa"]["requirement"]["description"]
+    check(text == changed["description"], "the audit shows the new text")
+    for item, answer in ANSWERS.items():
+        kept = {key: after[item][key] for key in answer}
+        check(kept == answer, f"the answer to {item} is still there")
+
+
+if __name__ == "__main__":
+    main()

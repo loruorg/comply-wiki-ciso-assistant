@@ -1,0 +1,28 @@
+{
+  "controls": [
+    {
+      "id": "mfa",
+      "label": "MFA",
+      "frameworks": [
+        { "slug": "alpha", "cite": "A1.1", "item": "mfa" },
+        { "slug": "beta", "cite": "Art. 5", "item": "all-controls" }
+      ]
+    },
+    {
+      "id": "sso",
+      "label": "SSO",
+      "frameworks": [
+        { "slug": "alpha", "cite": "A1.2", "item": "mfa" },
+        { "slug": "beta", "cite": "Art. 6", "item": "all-controls" }
+      ]
+    },
+    {
+      "id": "logs",
+      "label": "Logs",
+      "frameworks": [
+        { "slug": "alpha", "cite": "A2", "item": "access" },
+        { "slug": "beta", "cite": "Art. 7" }
+      ]
+    }
+  ]
+}

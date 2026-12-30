@@ -1,0 +1,41 @@
+name: Release
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency: release
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      # GitHub stops the schedule of a repository without commits after 60 days. This restarts it.
+      - run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/enable"
+      - name: Build from the last release
+        id: build
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" --jq '.[0].tag_name // ""')
+          if [ -n "$last" ]; then
+            gh release download "$last" --pattern '*.yaml' --dir previous
+            uv run python -m comply_wiki_ciso --previous previous
+          else
+            uv run python -m comply_wiki_ciso
+          fi
+          if [ -f dist/notes.md ]; then
+            echo "tag=v$(( ${last#v} + 1 ))" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test in CISO Assistant
+        if: steps.build.outputs.tag
+        run: test/live.sh dist
+      - name: Release
+        if: steps.build.outputs.tag
+        run: gh release create "$TAG" dist/*.yaml --title "$TAG" --notes-file dist/notes.md --target "$GITHUB_SHA"
+        env:
+          TAG: ${{ steps.build.outputs.tag }}

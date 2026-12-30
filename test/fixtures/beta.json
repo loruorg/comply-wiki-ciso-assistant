@@ -1,0 +1,23 @@
+{
+  "slug": "beta",
+  "designation": "Beta 2",
+  "condition": "You sell to banks.",
+  "url": "https://comply.wiki/beta",
+  "itemCount": 1,
+  "procedures": [
+    {
+      "id": "controls",
+      "title": "Controls",
+      "kind": "checklist",
+      "items": [
+        {
+          "id": "all-controls",
+          "item": "Controls",
+          "response": "In place",
+          "cite": "Art. 5",
+          "url": "https://comply.wiki/beta#beta--all-controls"
+        }
+      ]
+    }
+  ]
+}

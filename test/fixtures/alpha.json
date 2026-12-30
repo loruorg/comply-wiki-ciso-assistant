@@ -1,0 +1,46 @@
+{
+  "slug": "alpha",
+  "designation": "Alpha 1",
+  "condition": "A buyer asks for Alpha 1.",
+  "url": "https://comply.wiki/alpha",
+  "itemCount": 3,
+  "procedures": [
+    {
+      "id": "access",
+      "title": "Access",
+      "kind": "checklist",
+      "intro": "Do this first.",
+      "items": [
+        {
+          "id": "mfa",
+          "item": "Sign-in with MFA",
+          "response": "Enforced",
+          "cite": "A1.1",
+          "severity": "warning",
+          "detail": "See [the guide](https://comply.wiki/alpha).",
+          "url": "https://comply.wiki/alpha#alpha--mfa"
+        },
+        {
+          "id": "access",
+          "item": "Access list",
+          "response": "Kept",
+          "url": "https://comply.wiki/alpha#alpha--access"
+        }
+      ]
+    },
+    {
+      "id": "breach",
+      "title": "A breach",
+      "kind": "incident",
+      "items": [
+        {
+          "id": "tell-buyers",
+          "item": "Notice to buyers",
+          "response": "Sent",
+          "severity": "caution",
+          "url": "https://comply.wiki/alpha#alpha--tell-buyers"
+        }
+      ]
+    }
+  ]
+}
