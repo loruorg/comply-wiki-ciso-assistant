@@ -45,6 +45,17 @@ class Api:
         disposition = {"Content-Disposition": f"attachment; filename={name}"}
         return self._send("POST", "stored-libraries/upload/", text.encode(), disposition)
 
+    def draft(self, name: str, text: str) -> str:
+        """Imports a file in the library builder, whose checks are stricter than an upload."""
+        boundary = "comply-wiki-boundary"
+        body = (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="file"; '
+            f'filename="{name}"\r\nContent-Type: application/yaml\r\n\r\n'
+            f"{text}\r\n--{boundary}--\r\n"
+        )
+        headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+        return str(self._send("POST", "library-drafts/import-yaml/", body.encode(), headers)["id"])
+
     def one(self, path: str, **query: str) -> Any:  # noqa: ANN401 - JSON
         results = self.get(path, **query)["results"]
         check(len(results) == 1, f"one result in {path} for {query}")
@@ -111,6 +122,11 @@ def main() -> None:
         api.upload(name, texts[name])
         loaded = api.one("loaded-libraries/", urn=libraries[name]["urn"])
         check(loaded["version"] == libraries[name]["version"], f"{name} is loaded")
+
+    for name, text in texts.items():
+        draft = api.draft(name, text)
+        errors = api.get(f"library-drafts/{draft}/validate/")["errors"]
+        check(not errors, f"the library builder finds no error in {name} {errors[:3] or ''}")
 
     folder = api.post("folders/", {"name": "comply.wiki test"})["id"]
     perimeter = api.post("perimeters/", {"name": "SaaS", "folder": folder})["id"]
