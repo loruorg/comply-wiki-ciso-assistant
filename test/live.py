@@ -61,7 +61,7 @@ class Api:
     def one(self, path: str, **query: str) -> Any:  # noqa: ANN401 - JSON
         results = self.get(path, **query)["results"]
         if len(results) != 1:
-            sys.exit(f"FAILED: {len(results)} results in {path} for {query}")
+            sys.exit(f"::error::{len(results)} results in {path} for {query}")
         return results[0]
 
     def _send(
@@ -80,12 +80,12 @@ class Api:
             with urllib.request.urlopen(request, timeout=120) as response:
                 return json.loads(response.read() or b"null")
         except urllib.error.HTTPError as error:
-            sys.exit(f"{method} {path}: {error.code} {error.read().decode()[:500]}")
+            sys.exit(f"::error::{method} {path}: {error.code} {error.read().decode()[:500]}")
 
 
 def check(ok: bool, what: str) -> None:
     if not ok:
-        sys.exit(f"FAILED: {what}")
+        sys.exit(f"::error::{what}")
     print(f"ok: {what}")
 
 
@@ -136,7 +136,7 @@ def answers(api: Api, audit: str) -> dict[str, dict[str, Any]]:
     return {
         entry["requirement"]["urn"].rsplit(":", 1)[1]: entry
         for entry in details
-        if entry["requirement"]["assessable"]
+        if entry["assessable"]
     }
 
 
