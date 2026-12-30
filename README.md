@@ -7,6 +7,8 @@ CISO Assistant has the text of the official frameworks. [comply.wiki](https://co
 SaaS company: what must exist, the state it must be in, how to get there, and the clause that asks for it. Each item is
 an assessable requirement with a link to its place on the site.
 
+![A SOC 2 audit in CISO Assistant with the comply.wiki checklist, items with their required state and result](https://raw.githubusercontent.com/loruorg/comply-wiki-ciso-assistant/main/store/audit.png)
+
 ## Install
 
 Download the files you need:
