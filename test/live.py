@@ -30,7 +30,8 @@ class Api:
     def __init__(self, url: str, email: str, password: str) -> None:
         self.url = f"{url.rstrip('/')}/api"
         self.token = ""
-        self.token = self.post("iam/login/", {"username": email, "password": password})["token"]
+        session = self.post("_allauth/app/v1/auth/login", {"email": email, "password": password})
+        self.token = session["meta"]["access_token"]
 
     def get(self, path: str, **query: str) -> Any:  # noqa: ANN401 - JSON
         return self._send("GET", f"{path}?{urlencode(query)}" if query else path)
