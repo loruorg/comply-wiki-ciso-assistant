@@ -59,6 +59,7 @@ You need [uv](https://docs.astral.sh/uv/) and, for the last command, Docker.
 
 ```sh
 uv run python -m comply_wiki_ciso
+uv run python -m comply_wiki_ciso.workbooks xlsx
 uv run ruff format --check
 uv run ruff check
 uv run mypy
@@ -66,9 +67,10 @@ uv run pytest
 test/live.sh dist
 ```
 
-The first command writes the libraries to `dist`. The last one loads them into the newest CISO Assistant, runs an audit,
-maps it and updates a library. Questions go to the [issues](https://github.com/loruorg/comply-wiki-ciso-assistant/issues)
-or to corrections@comply.wiki.
+The first command writes the libraries to `dist`. The second writes the checklists to `xlsx` as Excel files in the
+[format of CISO Assistant](https://github.com/intuitem/ciso-assistant-community/tree/main/tools). The last one loads the
+libraries into the newest CISO Assistant, runs an audit, maps it and updates a library. Questions go to the
+[issues](https://github.com/loruorg/comply-wiki-ciso-assistant/issues) or to corrections@comply.wiki.
 
 ## Star History
 

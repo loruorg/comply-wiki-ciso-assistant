@@ -19,7 +19,7 @@ CROSSWALK = "crosswalk"
 
 STANDING_WORK = "checklist"
 INCIDENTS = "incident"
-GROUPS = [
+GROUPS: list[dict[str, Any]] = [
     {
         "ref_id": STANDING_WORK,
         "name": "Checklist",
@@ -49,7 +49,7 @@ def item_urn(slug: str, item: str) -> str:
 
 def build_libraries(site: Site) -> dict[str, Library]:
     """Each library by the name of its file, without version and date."""
-    libraries = {file_name(f.slug): _checklist(f) for f in site.frameworks}
+    libraries = {file_name(f.slug): library_of(f) for f in site.frameworks}
     libraries[file_name(CROSSWALK)] = _crosswalk(site)
     return libraries
 
@@ -72,7 +72,8 @@ def _library(name: str, title: str, description: str, objects: dict[str, Any]) -
     }
 
 
-def _checklist(framework: Framework) -> Library:
+def library_of(framework: Framework) -> Library:
+    """The checklist of one framework, without version and date."""
     title = f"{framework.designation} checklist for SaaS"
     description = f"When you need it: {framework.condition}\n\n{framework.url}\n\n{NOTICE}"
     nodes: list[dict[str, Any]] = []

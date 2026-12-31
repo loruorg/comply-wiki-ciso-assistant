@@ -4,14 +4,23 @@ version = "1.0.0"
 description = "CISO Assistant libraries with the comply.wiki compliance checklists for small SaaS companies"
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = ["pyyaml>=6"]
+dependencies = [
+    "openpyxl>=3.1",
+    "pyyaml>=6",
+]
 
 [project.urls]
 Homepage = "https://comply.wiki/integrations/ciso-assistant"
 Repository = "https://github.com/loruorg/comply-wiki-ciso-assistant"
 
 [dependency-groups]
-dev = ["mypy>=1.18", "pytest>=9", "ruff>=0.14", "types-pyyaml>=6"]
+dev = [
+    "mypy>=1.18",
+    "pytest>=9",
+    "ruff>=0.14",
+    "types-openpyxl>=3.1",
+    "types-pyyaml>=6",
+]
 
 [tool.uv]
 package = false
