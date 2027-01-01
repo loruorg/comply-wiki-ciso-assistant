@@ -54,6 +54,14 @@ def test_an_item_is_an_assessable_requirement(libraries: dict[str, Library]) -> 
     }
 
 
+def test_an_item_without_a_clause_says_that_it_is_advice(libraries: dict[str, Library]) -> None:
+    alpha = nodes(libraries["comply-wiki-alpha.yaml"])
+    assert alpha["alpha:access"]["annotation"] == (
+        "Advice from comply.wiki. No clause is behind this item.\n\n"
+        "[Access list on comply.wiki](https://comply.wiki/alpha#alpha--access)"
+    )
+
+
 def test_incident_steps_have_their_own_branch_and_group(libraries: dict[str, Library]) -> None:
     alpha = nodes(libraries["comply-wiki-alpha.yaml"])
     branch = alpha["alpha:branch.incident"]

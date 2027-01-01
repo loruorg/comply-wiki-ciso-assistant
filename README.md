@@ -4,7 +4,7 @@ Libraries that put the comply.wiki checklists in [CISO Assistant](https://github
 so you can audit your company against the practical work behind SOC 2, ISO 27001 and ten more frameworks.
 
 CISO Assistant has the text of the official frameworks. [comply.wiki](https://comply.wiki) has the work list for a small
-SaaS company: what must exist, the state it must be in, how to get there, and the clause that asks for it. Each item is
+SaaS company: what must exist, the state it must be in, how to get there, and the clause behind it. Each item is
 an assessable requirement with a link to its place on the site.
 
 ![A SOC 2 audit in CISO Assistant with the comply.wiki checklist, items with their required state and result](https://raw.githubusercontent.com/loruorg/comply-wiki-ciso-assistant/main/store/audit.png)
@@ -35,7 +35,8 @@ The order does not matter.
 ## Use
 
 Create an audit with the framework "SOC 2 checklist for SaaS". It starts with the standing work. To add the steps for an
-incident, edit the audit and add the implementation group "When something goes wrong".
+incident, a failed audit or a significant change, edit the audit and add the implementation group "Incidents and
+changes".
 
 With the shared controls file, one audit gives the next one a start. Open the SOC 2 audit, choose Apply mapping, then Map
 to a framework. Choose the ISO 27001 checklist and your domain, and save. An item that shares a control gets the applied

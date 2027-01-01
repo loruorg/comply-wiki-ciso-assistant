@@ -18,7 +18,7 @@ from openpyxl import Workbook
 from .libraries import GROUPS, NOTICE, Library, file_name, library_of
 from .site import Framework, Site, SiteDataError, read_site
 
-VERSION = 1
+VERSION = 2
 COPYRIGHT = (
     "© comply.wiki. Shipped with CISO Assistant under its licenses: https://comply.wiki/terms"
 )
@@ -64,8 +64,8 @@ def _workbook(framework: Framework, today: date) -> Workbook:
     library = library_of(framework)
     source = library["objects"]["framework"]
     description = (
-        f"The work behind {framework.designation} for a small SaaS company, with the clause that "
-        f"asks for each item.\n\nSource: {framework.url}\n\n{NOTICE}"
+        f"The work behind {framework.designation} for a small SaaS company. Each item names its "
+        f"clause, or says that it is advice.\n\nSource: {framework.url}\n\n{NOTICE}"
     )
     same = {"ref_id": library["ref_id"], "name": library["name"], "description": description}
     book = Workbook()

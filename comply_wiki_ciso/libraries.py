@@ -19,6 +19,7 @@ CROSSWALK = "crosswalk"
 
 STANDING_WORK = "checklist"
 INCIDENTS = "incident"
+INCIDENTS_TITLE = "Incidents and changes"
 GROUPS: list[dict[str, Any]] = [
     {
         "ref_id": STANDING_WORK,
@@ -28,10 +29,13 @@ GROUPS: list[dict[str, Any]] = [
     },
     {
         "ref_id": INCIDENTS,
-        "name": "When something goes wrong",
-        "description": "The steps for an incident. Add this group to an audit when you need them.",
+        "name": INCIDENTS_TITLE,
+        "description": "The steps for an incident, a failed audit or a significant change. "
+        "Add this group to an audit when you need them.",
     },
 ]
+
+ADVICE = "Advice from comply.wiki. No clause is behind this item."
 
 SEVERITY = {
     "warning": "Warning: legal or financial exposure",
@@ -84,7 +88,7 @@ def library_of(framework: Framework) -> Library:
         if not section.incident:
             nodes += _section(framework.slug, section, depth=1)
     if incidents := [section for section in framework.sections if section.incident]:
-        nodes.append(_branch(framework.slug, "incident", "When something goes wrong", INCIDENTS))
+        nodes.append(_branch(framework.slug, "incident", INCIDENTS_TITLE, INCIDENTS))
         branch = nodes[-1]["urn"]
         for section in incidents:
             nodes += _section(framework.slug, section, depth=2, parent=branch)
@@ -153,7 +157,7 @@ def _description(item: Item) -> str:
 
 def _annotation(item: Item) -> str:
     return _paragraphs(
-        f"Clause: {item.cite}" if item.cite else None,
+        f"Clause: {item.cite}" if item.cite else ADVICE,
         SEVERITY.get(item.severity) if item.severity else None,
         f"[{item.name} on comply.wiki]({item.url})",
     )
